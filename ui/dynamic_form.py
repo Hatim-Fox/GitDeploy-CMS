@@ -220,8 +220,7 @@ class DynamicForm(QWidget):
 
         self.list_widget = QListWidget()
         self.list_widget.setObjectName("project_list")
-        self.list_widget.currentRowChanged.connect(self.on_item_selected)
-        self.refresh_list()
+        # Do NOT connect signal yet — state vars not initialized
         ll.addWidget(self.list_widget)
 
         # Add new item button — full width, clearly visible
@@ -266,6 +265,10 @@ class DynamicForm(QWidget):
         self.field_widgets = {}
         self.current_item_index = -1
         self._item_title_lbl = None
+
+        # Now that state vars exist, populate list and connect signal
+        self.refresh_list()
+        self.list_widget.currentRowChanged.connect(self.on_item_selected)
 
         self.empty_lbl = QLabel("Select an item from the list to edit it")
         self.empty_lbl.setAlignment(Qt.AlignCenter)
@@ -315,7 +318,13 @@ class DynamicForm(QWidget):
 
         self.layout.addWidget(splitter)
 
+        # Load first item content immediately without waiting for a click
+        if self.data:
+            self.on_item_selected(0)
+
     def refresh_list(self):
+        current_row = self.list_widget.currentRow()
+        self.list_widget.blockSignals(True)
         self.list_widget.clear()
         for item in self.data:
             label = (item.get("title") or item.get("name")
@@ -324,6 +333,12 @@ class DynamicForm(QWidget):
                 icons.icon("file-text", "#484f58"), f"  {label}"
             )
             self.list_widget.addItem(li)
+        self.list_widget.blockSignals(False)
+
+        # Restore previous selection, or select first item by default
+        target_row = current_row if 0 <= current_row < self.list_widget.count() else 0
+        if self.list_widget.count() > 0:
+            self.list_widget.setCurrentRow(target_row)
 
     # ── Form builder ──────────────────────────────────────────────────────────
 

@@ -1,5 +1,6 @@
 import sys
 import os
+import ctypes
 
 # Add the project root to the python path so imports work correctly
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -19,11 +20,16 @@ def resource_path(relative_path):
     return os.path.join(base_path, relative_path)
 
 def main():
+    # Fix for Windows taskbar icon
+    if os.name == 'nt':
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('mycompany.gitdeploycms.1.0.0')
+
     app = QApplication(sys.argv)
     
     # Set App Icon
     icon_path = resource_path(os.path.join("assets", "icon.ico"))
-    app.setWindowIcon(QIcon(icon_path))
+    app_icon = QIcon(icon_path)
+    app.setWindowIcon(app_icon)
     
     # Modern font
     font = QFont("Segoe UI", 10)
@@ -33,6 +39,7 @@ def main():
     app.setStyleSheet(DARK_STYLE)
 
     window = MainWindow()
+    window.setWindowIcon(app_icon)
     window.show()
     
     sys.exit(app.exec())

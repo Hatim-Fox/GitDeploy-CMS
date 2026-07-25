@@ -218,6 +218,9 @@ class MainWindow(QMainWindow):
                 if self.project_list.item(i).data(Qt.UserRole) == self.current_project.id:
                     self.project_list.setCurrentRow(i)
                     break
+        elif self.project_list.count() > 0:
+            # Auto-select the first project on first load
+            self.project_list.setCurrentRow(0)
 
     def on_project_row_changed(self, row):
         if row < 0:
@@ -329,6 +332,8 @@ class MainWindow(QMainWindow):
                 self.tabs.addTab(form, coll.name)
 
             self.update_pending_ui()
+            if self.tabs.count() > 0:
+                self.tabs.setCurrentIndex(0)  # Always select first tab explicitly
             self.status_label.setText(f"Loaded — {self.current_project.name}")
         except Exception as e:
             QMessageBox.critical(self, "Error Loading Project", str(e))
