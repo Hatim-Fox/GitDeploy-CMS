@@ -72,8 +72,66 @@ class ContentManager:
         paths = self.github.delete_folder(folder_path)
         self.deleted_paths.update(paths)
 
+    def _run_garbage_collector(self):
+        """
+        Scans all collections for referenced image paths. 
+        Compares them against actual files in the upload directories on GitHub.
+        Stages any unreferenced files (orphans) for deletion.
+        """
+        if not self.schema:
+            return
+
+        used_assets = set()
+        upload_roots = set()
+
+        upload_roots.add(self.schema.uploads_path.strip("/"))
+
+        # 1. Collect all used assets from all collections
+        for collection in self.schema.collections:
+            data = self.get_collection_content(collection.file)
+            items = data if isinstance(data, list) else [data]
+            
+            for item in items:
+                for field in collection.fields:
+                    if field.type not in ("image", "image_array"):
+                        continue
+                        
+                    strategy = getattr(field, 'path_strategy', 'per_item')
+                    if strategy == "custom":
+                        custom = getattr(field, 'upload_path', None)
+                        if custom:
+                            upload_roots.add(custom.strip("/"))
+                    
+                    raw = item.get(field.name)
+                    if not raw:
+                        continue
+                    paths = raw if isinstance(raw, list) else [raw]
+                    for p in paths:
+                        if p:
+                            used_assets.add(p.lstrip("/"))
+
+        # 2. Query GitHub for all existing files in these roots
+        existing_assets = set()
+        for root in upload_roots:
+            files = self.github.list_folder_files(root)
+            for f in files:
+                existing_assets.add(f)
+
+        # 3. Calculate orphans
+        for asset in existing_assets:
+            is_used = False
+            for used in used_assets:
+                if asset.endswith(used):
+                    is_used = True
+                    break
+                    
+            if not is_used and asset not in self.new_images:
+                self.deleted_paths.add(asset)
+
     def commit_changes(self, commit_message: str) -> str:
         """Commits all pending modifications, images and deletions to GitHub."""
+        self._run_garbage_collector()
+        
         if not self.modified_files and not self.new_images and not self.deleted_paths:
             raise ValueError("No changes to commit.")
 

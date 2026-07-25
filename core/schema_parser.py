@@ -10,6 +10,13 @@ class SchemaField(BaseModel):
     min: Optional[float] = None
     max: Optional[float] = None
     rows: Optional[int] = 5
+    # Upload path behaviour for image / image_array fields:
+    # - "per_item" (default): {uploads_path}/{item-id}/{filename}   ← isolated per item
+    # - "flat"    : {uploads_path}/{filename}                        ← all files in one folder
+    # - "custom"  : {upload_path}/{filename}                         ← fully custom path per field
+    path_strategy: Literal["per_item", "flat", "custom"] = "per_item"
+    upload_path: Optional[str] = None  # Used only when path_strategy == "custom"
+    subfolder: Optional[str] = None    # Optional subfolder inside the item dir, e.g. "screenshots" or "videos"
 
 class CollectionSchema(BaseModel):
     name: str

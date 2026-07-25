@@ -416,4 +416,46 @@ QProgressDialog {
 QFrame[frameShape="4"], QFrame[frameShape="5"] {
     color: #21262d;
 }
+
+/* ===== AI Panel ===== */
+QWidget#ai_panel {
+    background-color: #010409;
+}
+
+QFrame#ai_preview_frame {
+    border-radius: 8px;
+    margin: 8px;
+}
+
+QTextEdit#chat_input {
+    background-color: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 18px;
+    padding: 8px 14px;
+    color: #c9d1d9;
+    font-size: 13px;
+}
+
+QTextEdit#chat_input:focus {
+    border: 1px solid #8957e5;
+    background-color: #0d1117;
+}
+
+QPushButton#chat_send_btn {
+    background-color: #8957e5;
+    border: none;
+    border-radius: 18px;
+}
+
+QPushButton#chat_send_btn:hover {
+    background-color: #9e6cfc;
+}
+
+QPushButton#chat_send_btn:pressed {
+    background-color: #7241cf;
+}
+
+QPushButton#chat_send_btn:disabled {
+    background-color: #21262d;
+}
 """

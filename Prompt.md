@@ -136,7 +136,31 @@ Create the file `.gitcms/schema.json` in the **project root**. This file tells t
   1. The project's actual static-assets root (`assets/`, `uploads/`, `images/`, `static/`, etc.) — inspect the existing `public/` directory and use whatever name is already there, never invent one.
   2. A subfolder named after **what the collection represents** (`projects`, `games`, `products`, `team`, `posts`, `items`, etc.) — derive this from the collection's semantic meaning, not a generic placeholder.
 
-  Full format: `"public/<media-folder>/<collection-type>"` (e.g., `"public/assets/projects"`, `"public/uploads/games"`, `"public/assets/team"`). The CMS will then automatically create a third level `/<item-id>/` for each item's files.
+  Full format: `"public/<media-folder>/<collection-type>"` (e.g., `"public/assets/projects"`, `"public/uploads/games"`, `"public/assets/team"`).
+
+- `path_strategy` *(per image/image_array field, optional)*: controls where each field's file is stored inside the repo. Choose based on the project's actual existing structure:
+
+  | Value | File location | When to use |
+  |---|---|---|
+  | `"per_item"` *(default)* | `{uploads_path}/{item-id}/{filename}` | Each item has its own isolated folder (most projects) |
+  | `"flat"` | `{uploads_path}/{filename}` | All files of this type share one folder regardless of item (e.g. a shared `assets/images/` for all covers) |
+  | `"custom"` | `{upload_path}/{filename}` | Field has a fully independent path different from the collection's `uploads_path` (e.g. videos in `assets/videos/`, images in `assets/images/`) |
+
+  When using `"custom"`, you **must** also specify `"upload_path"` on the same field:
+  ```json
+  { "name": "video", "type": "image", "path_strategy": "custom", "upload_path": "public/assets/videos" }
+  ```
+
+  **Rule:** inspect the project's existing folder structure and match it exactly. Never invent a structure that does not exist.
+
+- `subfolder` *(per image/image_array field, optional)*: appends an extra subfolder **inside** the resolved path. Works with any `path_strategy`. Use when a project organises different asset types in named subfolders within the item directory:
+  ```json
+  { "name": "screenshots", "type": "image_array", "subfolder": "screenshots" }
+  // result: public/assets/games/{id}/screenshots/1.png
+
+  { "name": "videos", "type": "image_array", "subfolder": "videos" }
+  // result: public/assets/games/{id}/videos/1.mp4
+  ```
 
 ---
 
@@ -190,6 +214,7 @@ Before finishing, confirm all of the following:
 - [ ] The `uploads_path` in the schema uses the **actual media folder name** already present in the project (`assets/`, `uploads/`, `images/`, etc.) — never a hardcoded default.
 - [ ] The `uploads_path` subfolder is named after **what the collection represents** (`projects`, `games`, `products`, `team`, etc.) — not a generic placeholder.
 - [ ] The `uploads_path` directory exists in the project (create it if it doesn't exist).
+- [ ] Every `image` / `image_array` field has the correct `path_strategy` that matches how the project actually organises its static files (`per_item`, `flat`, or `custom`).
 - [ ] All data files use UTF-8 encoding with proper Unicode support for international text.
 
 ---
@@ -202,3 +227,4 @@ Before finishing, confirm all of the following:
 - The `.gitcms/` directory should be committed to the repository so the CMS can read the schema from GitHub.
 - The `data/` directory and all JSON files should also be committed to the repository.
 - The media folder structure follows 3 levels: `public/<media-folder>/<collection-type>/<item-id>/`. The `<media-folder>` must match what already exists in the project. The `<collection-type>` must reflect what the collection represents. The `<item-id>` subfolder is created automatically by the CMS per item. **Never dump all files into the root media folder.**
+- **Smart Garbage Collector (GC):** You do NOT need to manually delete or manage old orphaned image files. The CMS features a Smart GC that runs during commit. It safely deletes any image file that exists in the upload folders but is no longer referenced anywhere in the JSON data.

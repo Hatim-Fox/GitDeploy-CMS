@@ -405,6 +405,62 @@ class DynamicForm(QWidget):
         item = self.data[self.current_item_index] if self.current_item_index < len(self.data) else {}
         return item.get(self.schema.id_field) or None
 
+    def _unique_filename(self, folder: str, filename: str) -> str:
+        """
+        Returns a filename guaranteed to be unique within `folder` on GitHub.
+        If `filename` already exists there, appends a short suffix:
+          cover.png  →  cover_20250725_214512_a3f9.png
+        If the file does not exist, returns the original filename unchanged.
+        """
+        import os, time, hashlib
+        # Check if this exact path already exists in GitHub
+        existing = self.content_manager.github.get_file_sha(f"{folder}/{filename}")
+        if existing is None:
+            return filename  # No conflict – keep original name
+
+        # Conflict detected – generate a unique suffix
+        stem, ext = os.path.splitext(filename)
+        ts = time.strftime("%Y%m%d_%H%M%S")
+        short_hash = hashlib.md5(f"{filename}{ts}".encode()).hexdigest()[:4]
+        return f"{stem}_{ts}_{short_hash}{ext}"
+
+    def _resolve_upload_path(self, field) -> str:
+        """
+        Resolve the target folder path for an image/image_array field
+        based on its path_strategy and optional subfolder:
+
+          per_item (default) : {uploads_path}/{item-id}/[subfolder]/
+          flat               : {upload_path or uploads_path}/[subfolder]/
+          custom             : {upload_path}/[subfolder]/
+        """
+        strategy = getattr(field, 'path_strategy', 'per_item')
+        base = self.content_manager.schema.uploads_path.rstrip("/")
+        field_upload_path = getattr(field, 'upload_path', None)
+        subfolder = getattr(field, 'subfolder', None)
+
+        if strategy == "custom":
+            if field_upload_path:
+                path = field_upload_path.rstrip("/")
+            else:
+                # Fallback to per_item if no upload_path provided
+                strategy = "per_item"
+
+        if strategy == "flat":
+            # Use field-level upload_path if specified, otherwise fall back to collection base
+            path = field_upload_path.rstrip("/") if field_upload_path else base
+
+        if strategy == "per_item":
+            item_id = self._current_item_id()
+            path = f"{base}/{item_id}" if item_id else base
+
+        # Append subfolder if defined (e.g. "screenshots" → {path}/screenshots/)
+        if subfolder:
+            path = f"{path}/{subfolder.strip('/')}"
+
+        return path
+
+
+
     def extract_data_from_form(self):
         new_data = {}
         for name, (field, widget) in self.field_widgets.items():
@@ -420,17 +476,9 @@ class DynamicForm(QWidget):
                 val = widget.get_value()
                 if widget.local_image_path:
                     import os
-                    filename = os.path.basename(widget.local_image_path)
-                    schema_path = self.content_manager.schema.uploads_path.rstrip("/")
-
-                    # ── Subfolder per item ────────────────────────────────────
-                    # For array collections, nest uploads under the item's id so
-                    # assets stay isolated (e.g. uploads/projects/my-item-id/cover.png).
-                    item_id = self._current_item_id()
-                    if item_id:
-                        schema_path = f"{schema_path}/{item_id}"
-                    # ─────────────────────────────────────────────────────────
-
+                    raw_filename = os.path.basename(widget.local_image_path)
+                    schema_path = self._resolve_upload_path(field)
+                    filename = self._unique_filename(schema_path, raw_filename)
                     target_path = f"{schema_path}/{filename}"
                     self.content_manager.add_image(target_path, widget.local_image_path)
                     json_val = schema_path
@@ -447,13 +495,9 @@ class DynamicForm(QWidget):
                 for v in vals:
                     if v['local']:
                         import os
-                        filename = os.path.basename(v['local'])
-                        schema_path = self.content_manager.schema.uploads_path.rstrip("/")
-
-                        item_id = self._current_item_id()
-                        if item_id:
-                            schema_path = f"{schema_path}/{item_id}"
-
+                        raw_filename = os.path.basename(v['local'])
+                        schema_path = self._resolve_upload_path(field)
+                        filename = self._unique_filename(schema_path, raw_filename)
                         target_path = f"{schema_path}/{filename}"
                         self.content_manager.add_image(target_path, v['local'])
                         json_val = schema_path
@@ -545,15 +589,6 @@ class DynamicForm(QWidget):
             del self.data[idx]
             self.content_manager.update_collection_content(self.schema.file, self.data)
 
-            # ── Stage deletion of the item's asset subfolder ─────────────────
-            # Queues every file inside uploads/<root>/<item-id>/ for removal in
-            # the next commit so no orphaned assets are left on GitHub.
-            if item_id:
-                uploads_root = self.content_manager.schema.uploads_path.rstrip("/")
-                item_folder = f"{uploads_root}/{item_id}"
-                self.content_manager.stage_folder_deletion(item_folder)
-            # ─────────────────────────────────────────────────────────────────
-
             if self.current_form_widget:
                 self.right_layout.removeWidget(self.current_form_widget)
                 self.current_form_widget.deleteLater()
@@ -564,3 +599,89 @@ class DynamicForm(QWidget):
                 self.right_save_bar.setVisible(False)
                 self.empty_lbl.setVisible(True)
             self.refresh_list()
+
+    # ── AI Actions ────────────────────────────────────────────────────────────
+
+    def apply_ai_action(self, action):
+        from core.ai_engine import (
+            ACTION_ADD_ITEM, ACTION_UPDATE_ITEM, ACTION_DELETE_ITEM,
+            ACTION_UPDATE_OBJ, ACTION_BATCH_UPDATE, ACTION_BATCH_DELETE
+        )
+        import uuid
+
+        def find_item_idx(selector):
+            if not selector:
+                return -1
+            sid = selector.get("id")
+            title = selector.get("title")
+            for i, itm in enumerate(self.data):
+                if sid and str(itm.get(self.schema.id_field)) == str(sid):
+                    return i
+                if title and (itm.get("title") == title or itm.get("name") == title):
+                    return i
+            return -1
+
+        needs_refresh = False
+
+        if action.action == ACTION_ADD_ITEM:
+            new_item = action.item_data.copy()
+            if self.schema.id_field and not new_item.get(self.schema.id_field):
+                new_item[self.schema.id_field] = str(uuid.uuid4())
+            self.data.append(new_item)
+            needs_refresh = True
+
+        elif action.action == ACTION_UPDATE_ITEM:
+            idx = find_item_idx(action.item_selector)
+            if idx >= 0:
+                self.data[idx].update(action.item_data)
+                needs_refresh = True
+
+        elif action.action == ACTION_DELETE_ITEM:
+            idx = find_item_idx(action.item_selector)
+            if idx >= 0:
+                del self.data[idx]
+                needs_refresh = True
+
+        elif action.action == ACTION_UPDATE_OBJ:
+            self.data.update(action.item_data)
+            needs_refresh = True
+
+        elif action.action == ACTION_BATCH_UPDATE:
+            for op in action.batch_ops:
+                idx = find_item_idx(op.get("item_selector"))
+                if idx >= 0:
+                    self.data[idx].update(op.get("item_data", {}))
+                    needs_refresh = True
+
+        elif action.action == ACTION_BATCH_DELETE:
+            # Delete in reverse so indices stay valid
+            for op in reversed(action.batch_ops):
+                idx = find_item_idx(op.get("item_selector"))
+                if idx >= 0:
+                    del self.data[idx]
+                    needs_refresh = True
+
+        if needs_refresh:
+            self.content_manager.update_collection_content(self.schema.file, self.data)
+            if self.schema.type == "array":
+                self.refresh_list()
+                if self.current_item_index >= len(self.data):
+                    self.current_item_index = -1
+                if self.current_item_index >= 0:
+                    self.on_item_selected(self.current_item_index)
+                else:
+                    if self.current_form_widget:
+                        self.right_layout.removeWidget(self.current_form_widget)
+                        self.current_form_widget.deleteLater()
+                        self.current_form_widget = None
+                        self.save_btn.setEnabled(False)
+                        self.save_btn.setVisible(False)
+                        self.right_save_bar.setVisible(False)
+                        self.empty_lbl.setVisible(True)
+            else:
+                # For object type, just recreate the form
+                if self.form_widget:
+                    self.layout.itemAt(0).widget().widget().layout().removeWidget(self.form_widget)
+                    self.form_widget.deleteLater()
+                self.form_widget, self.field_widgets = self._create_form_for_item(self.data)
+                self.layout.itemAt(0).widget().widget().layout().insertWidget(2, self.form_widget)

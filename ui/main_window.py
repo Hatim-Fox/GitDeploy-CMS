@@ -14,6 +14,7 @@ from ui.project_setup import ProjectSetupDialog
 from ui.dynamic_form import DynamicForm
 from ui.commit_dialog import CommitDialog
 from ui.history_dialog import HistoryDialog
+from ui.ai_panel import AIPanel
 from ui.widgets import HoverIconButton
 from ui import icons
 
@@ -135,7 +136,7 @@ class MainWindow(QMainWindow):
         hl.addWidget(self.live_btn)
 
         self.repo_btn = HoverIconButton(
-            "Repository",
+            "Repo",
             normal_icon=icons.icon("github", ICON_COLOR_MUTED),
             hover_icon=icons.icon("github", "#58a6ff"),
         )
@@ -171,6 +172,13 @@ class MainWindow(QMainWindow):
         self.edit_project_btn.setEnabled(False)
         hl.addWidget(self.edit_project_btn)
 
+        self.ai_btn = QPushButton(" AI")
+        self.ai_btn.setIcon(icons.icon("robot", "#a371f7"))
+        self.ai_btn.setIconSize(ICON_SIZE)
+        self.ai_btn.clicked.connect(self.toggle_ai_panel)
+        self.ai_btn.setEnabled(False)
+        hl.addWidget(self.ai_btn)
+
         self.delete_project_btn = QPushButton("Delete")
         self.delete_project_btn.setObjectName("danger_btn")
         self.delete_project_btn.setIcon(icons.icon("trash", "#ffffff"))
@@ -195,6 +203,12 @@ class MainWindow(QMainWindow):
         content_layout.addWidget(self.tabs)
 
         root_layout.addWidget(content_frame)
+
+        # ── AI Panel ─────────────────────────────────────────────────────────
+        self.ai_panel = AIPanel(self)
+        self.ai_panel.hide()
+        self.ai_panel.action_confirmed.connect(self.on_ai_action_confirmed)
+        root_layout.addWidget(self.ai_panel)
 
         # Status bar
         self.status_label = QLabel("Ready")
@@ -246,6 +260,45 @@ class MainWindow(QMainWindow):
         self.history_btn.setEnabled(enabled)
         self.edit_project_btn.setEnabled(enabled)
         self.delete_project_btn.setEnabled(enabled)
+        self.ai_btn.setEnabled(enabled)
+        if not enabled:
+            self.ai_panel.hide()
+
+    def toggle_ai_panel(self):
+        if self.ai_panel.isHidden():
+            self.ai_panel.show()
+            if not self.isMaximized():
+                self.resize(self.width() + self.ai_panel.width(), self.height())
+        else:
+            self.ai_panel.hide()
+            if not self.isMaximized():
+                self.resize(self.width() - self.ai_panel.width(), self.height())
+
+    def on_ai_action_confirmed(self, action):
+        target_form = None
+        target_idx = -1
+        
+        # 1. Try to find the form matching action.collection_name
+        for i in range(self.tabs.count()):
+            form = self.tabs.widget(i)
+            if form.schema.name == action.collection_name:
+                target_form = form
+                target_idx = i
+                break
+                
+        # 2. Fallback to active tab if not found
+        if not target_form:
+            target_idx = self.tabs.currentIndex()
+            if target_idx >= 0:
+                target_form = self.tabs.widget(target_idx)
+                
+        if target_form:
+            # Switch to the correct tab so the user sees the changes
+            if self.tabs.currentIndex() != target_idx:
+                self.tabs.setCurrentIndex(target_idx)
+                
+            target_form.apply_ai_action(action)
+            self.update_pending_ui()
 
     # ── CRUD ─────────────────────────────────────────────────────────────────
 
@@ -365,7 +418,7 @@ class MainWindow(QMainWindow):
                    + len(self.current_content_manager.new_images))
         if pending > 0:
             self.commit_btn.setEnabled(True)
-            self.commit_btn.setText(f"Commit & Push  ({pending})")
+            self.commit_btn.setText(f"Commit ({pending})")
         else:
             self.commit_btn.setEnabled(False)
-            self.commit_btn.setText("Commit & Push")
+            self.commit_btn.setText("Commit")

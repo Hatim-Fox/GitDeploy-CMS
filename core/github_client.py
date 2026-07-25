@@ -27,6 +27,16 @@ class GithubClient:
         except:
             return False
 
+    def get_file_sha(self, path: str):
+        """Returns the SHA of a file if it exists on GitHub, otherwise None."""
+        try:
+            content_file = self.repo.get_contents(path, ref=self.branch)
+            if isinstance(content_file, list):
+                return None  # It's a directory
+            return content_file.sha
+        except:
+            return None
+
     def create_commit(self, commit_message: str, file_updates: dict, new_images: dict,
                       deleted_paths: set = None) -> str:
         """
