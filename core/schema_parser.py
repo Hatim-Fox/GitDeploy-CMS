@@ -26,6 +26,9 @@ class CollectionSchema(BaseModel):
     
     # Used for arrays to identify items
     id_field: Optional[str] = "id"
+    
+    # Per-collection upload root (overrides global schema uploads_path when set)
+    uploads_path: Optional[str] = None
 
 class ProjectSchema(BaseModel):
     collections: List[CollectionSchema]

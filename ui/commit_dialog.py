@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QLineEdit, QPushButton, QListWidget, QListWidgetItem,
-    QMessageBox, QCheckBox, QFrame
+    QMessageBox, QCheckBox, QFrame, QApplication
 )
 from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QColor
@@ -111,7 +111,8 @@ class CommitDialog(QDialog):
             return
         try:
             self.commit_btn.setEnabled(False)
-            self.commit_btn.setText("Committing…")
+            self.commit_btn.setText("Committing… Please wait...")
+            QApplication.processEvents()
 
             commit_sha = self.content_manager.commit_changes(msg)
 

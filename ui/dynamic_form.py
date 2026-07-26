@@ -430,11 +430,14 @@ class DynamicForm(QWidget):
         based on its path_strategy and optional subfolder:
 
           per_item (default) : {uploads_path}/{item-id}/[subfolder]/
-          flat               : {upload_path or uploads_path}/[subfolder]/
+          flat               : {upload_path or collection_uploads_path or schema_uploads_path}/[subfolder]/
           custom             : {upload_path}/[subfolder]/
         """
         strategy = getattr(field, 'path_strategy', 'per_item')
-        base = self.content_manager.schema.uploads_path.rstrip("/")
+        # Use collection-level uploads_path if defined, else fall back to global schema uploads_path
+        collection_uploads = getattr(self.schema, 'uploads_path', None)
+        global_uploads = self.content_manager.schema.uploads_path.rstrip("/")
+        base = collection_uploads.rstrip("/") if collection_uploads else global_uploads
         field_upload_path = getattr(field, 'upload_path', None)
         subfolder = getattr(field, 'subfolder', None)
 
@@ -446,10 +449,10 @@ class DynamicForm(QWidget):
                 strategy = "per_item"
 
         if strategy == "flat":
-            # Use field-level upload_path if specified, otherwise fall back to collection base
+            # Use field-level upload_path if specified, otherwise use collection/global base
             path = field_upload_path.rstrip("/") if field_upload_path else base
 
-        if strategy == "per_item":
+        elif strategy == "per_item":
             item_id = self._current_item_id()
             path = f"{base}/{item_id}" if item_id else base
 

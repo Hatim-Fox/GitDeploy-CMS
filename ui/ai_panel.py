@@ -269,7 +269,7 @@ class AIPanel(QWidget):
         il.addWidget(self.send_btn, 0, Qt.AlignBottom)
         layout.addWidget(self.input_frame)
 
-        self.add_message("مرحباً! أنا مساعد الذكاء الاصطناعي الخاص بك. كيف يمكنني مساعدتك في تعديل المحتوى اليوم؟", is_user=False, icon_name="robot", icon_color="#a371f7")
+        self.add_message("Hello! I am your AI assistant. How can I help you edit your content today?", is_user=False, icon_name="robot", icon_color="#a371f7")
         self.adjust_input_height()
 
     def adjust_input_height(self):

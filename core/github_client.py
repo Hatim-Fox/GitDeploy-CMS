@@ -15,7 +15,7 @@ class GithubClient:
             if isinstance(content_file, list):
                 raise ValueError(f"Path '{path}' is a directory, not a file.")
             
-            return base64.b64decode(content_file.content).decode("utf-8")
+            return base64.b64decode(content_file.content).decode("utf-8-sig")
         except Exception as e:
             raise RuntimeError(f"Error fetching file '{path}': {e}")
 
