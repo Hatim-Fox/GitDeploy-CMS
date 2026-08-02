@@ -151,7 +151,8 @@ class GeminiProvider(BaseAIProvider):
     def _get_client(self):
         if self._client is None:
             try:
-                import google.generativeai as genai
+                import importlib
+                genai = importlib.import_module("google.generativeai")
                 genai.configure(api_key=self.api_key)
                 self._client = genai.GenerativeModel(self.model)
             except ImportError:
