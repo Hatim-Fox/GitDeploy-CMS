@@ -11,7 +11,7 @@ from typing import Optional
 _CONFIG_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                             "ai_config.json")
 
-PROVIDER_LOCAL    = "local_api"       # AI-API (http://127.0.0.1:5050)
+PROVIDER_LOCAL    = "local_api"       # Local AI (http://127.0.0.1:5050 / LM Studio / Ollama)
 PROVIDER_OPENAI   = "openai_compat"   # OpenAI / Groq / Ollama / LM Studio
 PROVIDER_GEMINI   = "gemini"          # Google Gemini API
 
@@ -80,7 +80,7 @@ class AIConfig:
 
     def display_name(self) -> str:
         names = {
-            PROVIDER_LOCAL:  "Local AI-API",
+            PROVIDER_LOCAL:  "Local AI",
             PROVIDER_OPENAI: "OpenAI Compatible",
             PROVIDER_GEMINI: "Google Gemini",
         }

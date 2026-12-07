@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QFont
 import webbrowser
 
+from core.config import APP_VERSION
 from core.project_manager import ProjectManager
 from core.github_client import GithubClient
 from core.content_manager import ContentManager
@@ -28,7 +29,7 @@ ICON_COLOR_RED    = "#f85149"
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("GitDeploy CMS")
+        self.setWindowTitle(f"GitDeploy CMS v{APP_VERSION}")
         self.resize(1100, 720)
         self.setMinimumSize(800, 560)
 
@@ -72,6 +73,11 @@ class MainWindow(QMainWindow):
         logo_layout.addWidget(logo_icon)
         logo_layout.addWidget(logo_lbl)
         logo_layout.addStretch()
+        version_lbl = QLabel(f"v{APP_VERSION}")
+        version_lbl.setStyleSheet(
+            "font-size:11px; color:#8b949e; background:transparent;"
+        )
+        logo_layout.addWidget(version_lbl)
         sidebar_layout.addWidget(logo_bar)
 
         # Section header

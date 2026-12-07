@@ -58,14 +58,14 @@ class AISettingsDialog(QDialog):
         form_layout.setSpacing(12)
         
         self.provider_cb = QComboBox()
-        self.provider_cb.addItem("Local AI-API (port 5050)", PROVIDER_LOCAL)
-        self.provider_cb.addItem("OpenAI / Groq / Ollama / LM Studio", PROVIDER_OPENAI)
+        self.provider_cb.addItem("Local AI (LM Studio / Ollama / Local API)", PROVIDER_LOCAL)
+        self.provider_cb.addItem("OpenAI / Groq / Compatible API", PROVIDER_OPENAI)
         self.provider_cb.addItem("Google Gemini API", PROVIDER_GEMINI)
         self.provider_cb.currentIndexChanged.connect(self.on_provider_changed)
         form_layout.addRow("Provider:", self.provider_cb)
         
         self.base_url_edit = QLineEdit()
-        self.base_url_edit.setPlaceholderText("http://127.0.0.1:5050")
+        self.base_url_edit.setPlaceholderText("http://127.0.0.1:5050 or http://127.0.0.1:1234")
         form_layout.addRow("Base URL:", self.base_url_edit)
         
         self.api_key_edit = QLineEdit()
@@ -125,8 +125,8 @@ class AISettingsDialog(QDialog):
                 self.base_url_edit.setText("http://127.0.0.1:5050")
             self.api_key_edit.setEnabled(False)
             self.api_key_edit.clear()
-            self.model_edit.setEnabled(False)
-            self.model_edit.clear()
+            self.model_edit.setEnabled(True)
+            self.model_edit.setPlaceholderText("Optional (e.g. local-model or llama3)")
             
         elif provider == PROVIDER_OPENAI:
             self.base_url_edit.setEnabled(True)

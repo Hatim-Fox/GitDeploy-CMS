@@ -31,15 +31,39 @@ class BaseAIProvider(ABC):
 
 class LocalAIAPIProvider(BaseAIProvider):
     """
-    Connects to the AI-API project running locally on port 5050.
-    Endpoint: POST /api/chat  { "message": "..." }
+    Connects to any Local AI server (LM Studio, Ollama, AI-API, etc.).
+    Prefers standard OpenAI-compatible /v1/chat/completions and /v1/models,
+    with automatic fallback to legacy /api/chat and /api/status.
     """
 
-    def __init__(self, base_url: str = "http://127.0.0.1:5050"):
-        self.base_url = base_url.rstrip("/")
+    def __init__(self, base_url: str = "http://127.0.0.1:5050", model: str = ""):
+        cleaned = (base_url or "http://127.0.0.1:5050").strip().rstrip("/")
+        if cleaned.endswith("/v1"):
+            cleaned = cleaned[:-3]
+        self.base_url = cleaned
+        self.model = (model or "local-model").strip()
 
-    def chat(self, system_prompt: str, user_message: str) -> str:
-        # Combine system + user into a single message since AI-API takes one string
+    def _chat_openai_compat(self, system_prompt: str, user_message: str) -> str:
+        payload = json.dumps({
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_message},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 4096,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            f"{self.base_url}/v1/chat/completions",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return data["choices"][0]["message"]["content"]
+
+    def _chat_legacy(self, system_prompt: str, user_message: str) -> str:
         combined = (
             f"[SYSTEM CONTEXT]\n{system_prompt}\n\n"
             f"[USER COMMAND]\n{user_message}"
@@ -51,27 +75,44 @@ class LocalAIAPIProvider(BaseAIProvider):
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return data.get("response", "")
+
+    def chat(self, system_prompt: str, user_message: str) -> str:
         try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                return data.get("response", "")
+            return self._chat_openai_compat(system_prompt, user_message)
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return self._chat_legacy(system_prompt, user_message)
+            body = e.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"Local AI error {e.code}: {body}")
         except urllib.error.URLError as e:
-            raise ConnectionError(f"Cannot reach AI-API at {self.base_url}: {e}")
+            raise ConnectionError(f"Cannot reach Local AI at {self.base_url}: {e}")
 
     def test_connection(self) -> tuple[bool, str]:
+        try:
+            req = urllib.request.Request(f"{self.base_url}/v1/models")
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                if resp.status == 200:
+                    return True, f"✅ Local AI server at {self.base_url} is running and ready."
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                return False, f"❌ Local AI returned HTTP {e.code}"
+        except Exception:
+            pass
+
         try:
             req = urllib.request.Request(f"{self.base_url}/api/status")
             with urllib.request.urlopen(req, timeout=5) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 if data.get("status") == "ok":
-                    ready = data.get("controller_ready", False)
-                    if ready:
-                        return True, "✅ AI-API is running and ready."
-                    else:
-                        return False, "⚠️ AI-API is running but controller is not ready yet."
+                    if data.get("controller_ready", False):
+                        return True, f"✅ Local AI server at {self.base_url} is running and ready."
+                    return False, "⚠️ Local AI server is running but not ready yet."
         except Exception as e:
-            return False, f"❌ Cannot connect to AI-API: {e}"
-        return False, "❌ Unexpected response from AI-API."
+            return False, f"❌ Cannot connect to Local AI at {self.base_url}: {e}"
+        return False, "❌ Unexpected response from Local AI server."
 
 
 # ── OpenAI-Compatible Provider ────────────────────────────────────────────────
@@ -189,7 +230,7 @@ def create_provider(config) -> BaseAIProvider:
     from core.ai_config import PROVIDER_LOCAL, PROVIDER_OPENAI, PROVIDER_GEMINI
 
     if config.provider_type == PROVIDER_LOCAL:
-        return LocalAIAPIProvider(base_url=config.base_url)
+        return LocalAIAPIProvider(base_url=config.base_url, model=config.model)
     elif config.provider_type == PROVIDER_OPENAI:
         return OpenAICompatProvider(
             api_key=config.api_key,

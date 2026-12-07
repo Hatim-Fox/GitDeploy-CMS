@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+APP_VERSION = "1.2.1"
+
 # Base directory for storing application data
 APP_DATA_DIR = Path.home() / ".gitcms"
 
