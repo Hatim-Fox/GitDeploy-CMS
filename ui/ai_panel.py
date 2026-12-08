@@ -110,6 +110,7 @@ class AIPanel(QWidget):
     # Signal emitted when an AI action is confirmed by the user.
     # Payload: AIAction object
     action_confirmed = Signal(object)
+    close_requested = Signal()
     
     def __init__(self, main_window, parent=None):
         super().__init__(parent)
@@ -161,7 +162,7 @@ class AIPanel(QWidget):
         close_btn.setToolTip("Close Panel")
         close_btn.setCursor(Qt.PointingHandCursor)
         close_btn.setStyleSheet("QPushButton { padding: 5px 8px; }")
-        close_btn.clicked.connect(self.hide)
+        close_btn.clicked.connect(self.close_requested.emit)
         
         hl.addWidget(icon_lbl)
         hl.addWidget(title_lbl)

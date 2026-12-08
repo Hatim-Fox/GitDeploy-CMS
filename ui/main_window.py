@@ -214,6 +214,7 @@ class MainWindow(QMainWindow):
         self.ai_panel = AIPanel(self)
         self.ai_panel.hide()
         self.ai_panel.action_confirmed.connect(self.on_ai_action_confirmed)
+        self.ai_panel.close_requested.connect(self.toggle_ai_panel)
         root_layout.addWidget(self.ai_panel)
 
         # Status bar
